@@ -10,6 +10,9 @@
 
 聊天记录 · 联系人 · 会话 · 收藏 · 统计 · 导出
 
+本地源码新增 Windows **内存密钥 stdio MCP**，无需先执行 `init`，详见
+[启动、Codex 配置和安全边界](docs/MCP_CN.md)。CLI 原有使用方式保留。
+
 [English](README.md)
 
 </div>
@@ -378,3 +381,16 @@ wechat-cli new-messages                    # 后续: 仅返回上次以来的新
 ## ⭐ Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=freestylefly/wechat-cli&type=Date)](https://star-history.com/#freestylefly/wechat-cli&Date)
+
+## SQLCipher 直接查询（本地源码版本）
+
+本地源码查询现通过 `sqlcipher3==0.6.5` 以只读方式直接打开微信加密数据库，
+按需解密页面，不再创建或读取明文数据库缓存。Windows 密钥扫描使用 64 位接口声明。
+
+更新源码后，在项目虚拟环境中执行 `python -m pip install -e .` 更新依赖。
+npm 已发布的二进制不会随本地源码自动更新，需要重新构建发布。
+
+初始化仍会在本地保存密钥；查询结果和显式导出仍可能包含聊天内容。
+旧 `wechat_cli_cache` 和 `decrypted` 文件保留但不再使用，本次不自动删除。
+WAL 查询可能访问或更新 SHM 协调元数据；只读不代表完全没有文件系统活动。
+验证记录见 [SQLCipher 验证说明](experiments/SQLCIPHER_VALIDATION.md)。

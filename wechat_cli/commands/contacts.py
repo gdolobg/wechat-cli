@@ -3,7 +3,7 @@
 import click
 
 from ..core.contacts import get_contact_full, get_contact_names, resolve_username, get_contact_detail
-from ..output.formatter import output
+from ..output.formatter import output, report_error
 
 
 @click.command("contacts")
@@ -66,7 +66,7 @@ def _show_detail(app, name_or_id, fmt):
 
     info = get_contact_detail(username, app.cache, app.decrypted_dir)
     if not info:
-        click.echo(f"找不到联系人: {name_or_id}", err=True)
+        report_error(f"找不到联系人: {name_or_id}")
         return
 
     if fmt == 'json':

@@ -2,18 +2,11 @@
 
 import os
 import re
-import sqlite3
-
-
-_contact_names = None  # {username: display_name}
-_contact_full = None   # [{username, nick_name, remark}]
-_self_username = None
-
 
 def _load_contacts_from(db_path):
     names = {}
     full = []
-    conn = sqlite3.connect(db_path)
+    conn = db_path.connect()
     try:
         for r in conn.execute("SELECT username, nick_name, remark FROM contact").fetchall():
             uname, nick, remark = r
@@ -26,34 +19,21 @@ def _load_contacts_from(db_path):
 
 
 def get_contact_names(cache, decrypted_dir):
-    global _contact_names, _contact_full
-    if _contact_names is not None:
-        return _contact_names
-
-    pre_decrypted = os.path.join(decrypted_dir, "contact", "contact.db")
-    if os.path.exists(pre_decrypted):
-        try:
-            _contact_names, _contact_full = _load_contacts_from(pre_decrypted)
-            return _contact_names
-        except Exception:
-            pass
+    if cache.contact_names is not None:
+        return cache.contact_names
 
     path = cache.get(os.path.join("contact", "contact.db"))
     if path:
-        try:
-            _contact_names, _contact_full = _load_contacts_from(path)
-            return _contact_names
-        except Exception:
-            pass
+        cache.contact_names, cache.contact_full = _load_contacts_from(path)
+        return cache.contact_names
 
     return {}
 
 
 def get_contact_full(cache, decrypted_dir):
-    global _contact_full
-    if _contact_full is None:
+    if cache.contact_full is None:
         get_contact_names(cache, decrypted_dir)
-    return _contact_full or []
+    return cache.contact_full or []
 
 
 def resolve_username(chat_name, cache, decrypted_dir):
@@ -71,9 +51,8 @@ def resolve_username(chat_name, cache, decrypted_dir):
 
 
 def get_self_username(db_dir, cache, decrypted_dir):
-    global _self_username
-    if _self_username:
-        return _self_username
+    if cache.self_username:
+        return cache.self_username
     if not db_dir:
         return ''
     names = get_contact_names(cache, decrypted_dir)
@@ -84,8 +63,8 @@ def get_self_username(db_dir, cache, decrypted_dir):
         candidates.insert(0, m.group(1))
     for candidate in candidates:
         if candidate and candidate in names:
-            _self_username = candidate
-            return _self_username
+            cache.self_username = candidate
+            return cache.self_username
     return ''
 
 
@@ -98,17 +77,13 @@ def get_group_members(chatroom_username, cache, decrypted_dir):
         dict: {'members': [...], 'owner': str}
         每个 member: {'username': ..., 'nick_name': ..., 'remark': ..., 'display_name': ...}
     """
-    pre_decrypted = os.path.join(decrypted_dir, "contact", "contact.db")
-    if os.path.exists(pre_decrypted):
-        db_path = pre_decrypted
-    else:
-        db_path = cache.get(os.path.join("contact", "contact.db"))
+    db_path = cache.get(os.path.join("contact", "contact.db"))
 
     if not db_path:
         return {'members': [], 'owner': ''}
 
     names = get_contact_names(cache, decrypted_dir)
-    conn = sqlite3.connect(db_path)
+    conn = db_path.connect()
     try:
         # 1. 找到 chatroom 的 contact.id
         row = conn.execute("SELECT id FROM contact WHERE username = ?", (chatroom_username,)).fetchone()
@@ -158,15 +133,11 @@ def get_contact_detail(username, cache, decrypted_dir):
     Returns:
         dict or None: 联系人详细信息
     """
-    pre_decrypted = os.path.join(decrypted_dir, "contact", "contact.db")
-    if os.path.exists(pre_decrypted):
-        db_path = pre_decrypted
-    else:
-        db_path = cache.get(os.path.join("contact", "contact.db"))
+    db_path = cache.get(os.path.join("contact", "contact.db"))
     if not db_path:
         return None
 
-    conn = sqlite3.connect(db_path)
+    conn = db_path.connect()
     try:
         row = conn.execute(
             "SELECT username, nick_name, remark, alias, description, "

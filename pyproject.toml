@@ -11,13 +11,19 @@ dependencies = [
     "click>=8.1,<9",
     "pycryptodome>=3.19,<4",
     "zstandard>=0.22,<1",
+    "sqlcipher3==0.6.5",
 ]
 
 [project.scripts]
 wechat-cli = "wechat_cli.main:cli"
+wechat-mcp = "wechat_cli.mcp_server:main"
+
+[project.optional-dependencies]
+mcp = ["mcp==1.30.0"]
 
 [tool.setuptools.packages.find]
 where = ["."]
+include = ["wechat_cli*"]
 
 [tool.setuptools.package-data]
 wechat_cli = ["bin/*"]

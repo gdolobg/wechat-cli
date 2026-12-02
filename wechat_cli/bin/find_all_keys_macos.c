@@ -266,10 +266,9 @@ int main(int argc, char *argv[]) {
            total_scanned / 1024 / 1024, region_count, key_count);
 
     /* Match keys to DBs */
-    printf("\n%-25s %-66s %s\n", "Database", "Key", "Salt");
-    printf("%-25s %-66s %s\n",
+    printf("\n%-25s %s\n", "Database", "Salt");
+    printf("%-25s %s\n",
         "-------------------------",
-        "------------------------------------------------------------------",
         "--------------------------------");
 
     int matched = 0;
@@ -282,9 +281,8 @@ int main(int argc, char *argv[]) {
                 break;
             }
         }
-        printf("%-25s %-66s %s\n",
+        printf("%-25s %s\n",
             db ? db : "(unknown)",
-            keys[i].key_hex,
             keys[i].salt_hex);
     }
     printf("\nMatched %d/%d keys to known DBs\n", matched, key_count);

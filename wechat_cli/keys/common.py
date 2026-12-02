@@ -78,7 +78,6 @@ def scan_memory_for_keys(data, hex_re, db_files, salt_to_dbs, key_map,
                         remaining_salts.discard(salt_hex)
                         dbs = salt_to_dbs[salt_hex]
                         print_fn(f"\n  [FOUND] salt={salt_hex}")
-                        print_fn(f"    enc_key={enc_key_hex}")
                         print_fn(f"    PID={pid} 地址: 0x{addr:016X}")
                         print_fn(f"    数据库: {', '.join(dbs)}")
                         break
@@ -94,7 +93,6 @@ def scan_memory_for_keys(data, hex_re, db_files, salt_to_dbs, key_map,
                     remaining_salts.discard(salt_hex_db)
                     dbs = salt_to_dbs[salt_hex_db]
                     print_fn(f"\n  [FOUND] salt={salt_hex_db}")
-                    print_fn(f"    enc_key={enc_key_hex}")
                     print_fn(f"    PID={pid} 地址: 0x{addr:016X}")
                     print_fn(f"    数据库: {', '.join(dbs)}")
                     break
@@ -110,7 +108,6 @@ def scan_memory_for_keys(data, hex_re, db_files, salt_to_dbs, key_map,
                         remaining_salts.discard(salt_hex)
                         dbs = salt_to_dbs[salt_hex]
                         print_fn(f"\n  [FOUND] salt={salt_hex} (long hex {hex_len})")
-                        print_fn(f"    enc_key={enc_key_hex}")
                         print_fn(f"    PID={pid} 地址: 0x{addr:016X}")
                         print_fn(f"    数据库: {', '.join(dbs)}")
                         break
@@ -171,9 +168,10 @@ def save_results(db_files, salt_to_dbs, key_map, output_path, print_fn):
         print_fn(f"\n[!] 未提取到任何密钥")
         raise RuntimeError("未能从任何微信进程中提取到密钥")
 
-    with open(output_path, 'w', encoding='utf-8') as f:
-        json.dump(result, f, indent=2, ensure_ascii=False)
-    print_fn(f"\n密钥保存到: {output_path}")
+    if output_path is not None:
+        with open(output_path, 'w', encoding='utf-8') as f:
+            json.dump(result, f, indent=2, ensure_ascii=False)
+        print_fn(f"\n密钥保存到: {output_path}")
 
     missing = [rel for rel, path, sz, salt_hex, page1 in db_files if salt_hex not in key_map]
     if missing:

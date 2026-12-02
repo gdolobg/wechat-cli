@@ -3,13 +3,14 @@
 import hashlib
 import os
 import re
-import sqlite3
 import xml.etree.ElementTree as ET
 from contextlib import closing
 from datetime import datetime
 
 import zstandard as zstd
+from sqlcipher3 import dbapi2 as sqlite3
 
+from .db_cache import DatabaseAccessError
 from .key_utils import key_path_variants
 
 _zstd_dctx = zstd.ZstdDecompressor()
@@ -58,7 +59,7 @@ def _find_msg_tables_for_user(username, msg_db_keys, cache):
         path = cache.get(rel_key)
         if not path:
             continue
-        conn = sqlite3.connect(path)
+        conn = path.connect()
         try:
             exists = conn.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
@@ -68,8 +69,8 @@ def _find_msg_tables_for_user(username, msg_db_keys, cache):
                 continue
             max_ct = conn.execute(f"SELECT MAX(create_time) FROM [{table_name}]").fetchone()[0] or 0
             matches.append({'db_path': path, 'table_name': table_name, 'max_create_time': max_ct})
-        except Exception:
-            pass
+        except sqlite3.Error:
+            raise DatabaseAccessError('消息数据库查询失败，请检查占用情况和数据库完整性') from None
         finally:
             conn.close()
     matches.sort(key=lambda x: x['max_create_time'], reverse=True)
@@ -560,7 +561,7 @@ def collect_chat_history(ctx, names, display_name_fn, start_ts=None, end_ts=None
 
     for table_ctx in _iter_table_contexts(ctx):
         try:
-            with closing(sqlite3.connect(table_ctx['db_path'])) as conn:
+            with closing(table_ctx['db_path'].connect()) as conn:
                 id_to_username = _load_name2id_maps(conn)
                 fetch_offset = 0
                 before = len(collected)
@@ -572,12 +573,16 @@ def collect_chat_history(ctx, names, display_name_fn, start_ts=None, end_ts=None
                     for row in rows:
                         try:
                             collected.append(_build_history_line(row, table_ctx, names, id_to_username, display_name_fn, resolve_media=resolve_media, db_dir=db_dir))
+                        except DatabaseAccessError:
+                            raise
                         except Exception as e:
                             failures.append(f"local_id={row[0]}: {e}")
                         if len(collected) - before >= candidate_limit:
                             break
                     if len(rows) < batch_size:
                         break
+        except DatabaseAccessError:
+            raise
         except Exception as e:
             failures.append(f"{table_ctx['db_path']}: {e}")
 
@@ -610,6 +615,8 @@ def _collect_search_entries(conn, contexts, names, keyword, display_name_fn, sta
                             break
                 if len(rows) < batch_size:
                     break
+        except DatabaseAccessError:
+            raise
         except Exception as e:
             failures.append(f"{ctx['display_name']}: {e}")
     return collected, failures
@@ -624,7 +631,7 @@ def collect_chat_search(ctx, names, keyword, display_name_fn, start_ts=None, end
 
     for db_path, db_contexts in contexts_by_db.items():
         try:
-            with closing(sqlite3.connect(db_path)) as conn:
+            with closing(db_path.connect()) as conn:
                 db_entries, db_failures = _collect_search_entries(
                     conn, db_contexts, names, keyword, display_name_fn,
                     start_ts=start_ts, end_ts=end_ts, candidate_limit=candidate_limit,
@@ -632,6 +639,8 @@ def collect_chat_search(ctx, names, keyword, display_name_fn, start_ts=None, end
                 )
                 collected.extend(db_entries)
                 failures.extend(db_failures)
+        except DatabaseAccessError:
+            raise
         except Exception as e:
             failures.extend(f"{tc['display_name']}: {e}" for tc in db_contexts)
     return collected, failures
@@ -645,7 +654,7 @@ def search_all_messages(msg_db_keys, cache, names, keyword, display_name_fn, sta
         if not path:
             continue
         try:
-            with closing(sqlite3.connect(path)) as conn:
+            with closing(path.connect()) as conn:
                 contexts = _load_search_contexts_from_db(conn, path, names)
                 db_entries, db_failures = _collect_search_entries(
                     conn, contexts, names, keyword, display_name_fn,
@@ -654,6 +663,8 @@ def search_all_messages(msg_db_keys, cache, names, keyword, display_name_fn, sta
                 )
                 collected.extend(db_entries)
                 failures.extend(db_failures)
+        except DatabaseAccessError:
+            raise
         except Exception as e:
             failures.append(f"{rel_key}: {e}")
     return collected, failures
@@ -733,7 +744,7 @@ def collect_chat_stats(ctx, names, display_name_fn, start_ts=None, end_ts=None):
 
     for table_ctx in _iter_table_contexts(ctx):
         try:
-            with closing(sqlite3.connect(table_ctx['db_path'])) as conn:
+            with closing(table_ctx['db_path'].connect()) as conn:
                 id_to_username = _load_name2id_maps(conn)
                 tbl = table_ctx['table_name']
                 if not _is_safe_msg_table_name(tbl):
@@ -774,8 +785,10 @@ def collect_chat_stats(ctx, names, display_name_fn, start_ts=None, end_ts=None):
                 ).fetchall():
                     if h is not None:
                         hourly_counts[h] = hourly_counts.get(h, 0) + cnt
-        except Exception:
-            pass
+        except DatabaseAccessError:
+            raise
+        except sqlite3.Error:
+            raise DatabaseAccessError('消息统计失败，请检查占用情况和数据库完整性') from None
 
     top_senders = sorted(sender_counts.items(), key=lambda x: x[1], reverse=True)[:10]
     top_senders = [{'name': display_name_fn(u, names), 'count': c} for u, c in top_senders]

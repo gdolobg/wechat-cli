@@ -13,6 +13,14 @@ from .common import collect_db_files, scan_memory_for_keys, cross_verify_keys, s
 print = functools.partial(print, flush=True)
 
 kernel32 = ctypes.windll.kernel32
+kernel32.OpenProcess.argtypes = [wt.DWORD, wt.BOOL, wt.DWORD]
+kernel32.OpenProcess.restype = wt.HANDLE
+kernel32.VirtualQueryEx.argtypes = [wt.HANDLE, ctypes.c_uint64, ctypes.c_void_p, ctypes.c_size_t]
+kernel32.VirtualQueryEx.restype = ctypes.c_size_t
+kernel32.ReadProcessMemory.argtypes = [wt.HANDLE, ctypes.c_uint64, ctypes.c_void_p, ctypes.c_size_t, ctypes.POINTER(ctypes.c_size_t)]
+kernel32.ReadProcessMemory.restype = wt.BOOL
+kernel32.CloseHandle.argtypes = [wt.HANDLE]
+kernel32.CloseHandle.restype = wt.BOOL
 MEM_COMMIT = 0x1000
 READABLE = {0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80}
 
@@ -26,7 +34,7 @@ class MBI(ctypes.Structure):
     ]
 
 
-def _get_pids():
+def _get_pids(log=print):
     """返回所有 Weixin.exe 进程的 (pid, mem_kb) 列表，按内存降序"""
     r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Weixin.exe", "/FO", "CSV", "/NH"],
                        capture_output=True, text=True)
@@ -43,7 +51,7 @@ def _get_pids():
         raise RuntimeError("Weixin.exe 未运行")
     pids.sort(key=lambda x: x[1], reverse=True)
     for pid, mem in pids:
-        print(f"[+] Weixin.exe PID={pid} ({mem // 1024}MB)")
+        log(f"[+] Weixin.exe PID={pid} ({mem // 1024}MB)")
     return pids
 
 
@@ -71,7 +79,7 @@ def _enum_regions(h):
     return regs
 
 
-def extract_keys(db_dir, output_path, pid=None):
+def extract_keys(db_dir, output_path, pid=None, *, log=print):
     """提取 Windows 微信数据库密钥。
 
     Args:
@@ -82,6 +90,7 @@ def extract_keys(db_dir, output_path, pid=None):
     Returns:
         dict: salt_hex -> enc_key_hex 映射
     """
+    print = log
     print("=" * 60)
     print("  提取所有微信数据库密钥")
     print("=" * 60)
@@ -92,7 +101,7 @@ def extract_keys(db_dir, output_path, pid=None):
     for salt_hex, dbs in sorted(salt_to_dbs.items(), key=lambda x: len(x[1]), reverse=True):
         print(f"  salt {salt_hex}: {', '.join(dbs)}")
 
-    pids = _get_pids() if pid is None else [(pid, 0)]
+    pids = _get_pids(log=log) if pid is None else [(pid, 0)]
 
     hex_re = re.compile(b"x'([0-9a-fA-F]{64,192})'")
     key_map = {}

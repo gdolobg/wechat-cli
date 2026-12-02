@@ -15,7 +15,7 @@ from ..core.messages import (
     _candidate_page_size,
     _page_ranked_entries,
 )
-from ..output.formatter import output
+from ..output.formatter import output, report_error
 
 
 @click.command("search")
@@ -44,7 +44,7 @@ def search(ctx, keyword, chat, start_time, end_time, limit, offset, fmt, msg_typ
         validate_pagination(limit, offset)
         start_ts, end_ts = parse_time_range(start_time, end_time)
     except ValueError as e:
-        click.echo(f"错误: {e}", err=True)
+        report_error(f"错误: {e}")
         ctx.exit(2)
 
     names = get_contact_names(app.cache, app.decrypted_dir)
@@ -56,10 +56,10 @@ def search(ctx, keyword, chat, start_time, end_time, limit, offset, fmt, msg_typ
         # 单聊搜索
         chat_ctx = resolve_chat_context(chat_names[0], app.msg_db_keys, app.cache, app.decrypted_dir)
         if not chat_ctx:
-            click.echo(f"找不到聊天对象: {chat_names[0]}", err=True)
+            report_error(f"找不到聊天对象: {chat_names[0]}")
             ctx.exit(1)
         if not chat_ctx['db_path']:
-            click.echo(f"找不到 {chat_ctx['display_name']} 的消息记录", err=True)
+            report_error(f"找不到 {chat_ctx['display_name']} 的消息记录")
             ctx.exit(1)
         entries, failures = collect_chat_search(
             chat_ctx, names, keyword, app.display_name_fn,
@@ -72,7 +72,7 @@ def search(ctx, keyword, chat, start_time, end_time, limit, offset, fmt, msg_typ
         # 多聊搜索
         resolved, unresolved, missing = resolve_chat_contexts(chat_names, app.msg_db_keys, app.cache, app.decrypted_dir)
         if not resolved:
-            click.echo("错误: 没有可查询的聊天对象", err=True)
+            report_error("错误: 没有可查询的聊天对象")
             ctx.exit(1)
         entries = []
         failures = []

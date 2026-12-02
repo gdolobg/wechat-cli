@@ -3,13 +3,25 @@
 import sys
 
 import click
+from sqlcipher3 import dbapi2 as sqlite3
 
 from .core.context import AppContext
+from .core.db_cache import DatabaseAccessError
 
 _VERSION = "0.2.4"
 
 
-@click.group()
+class DatabaseGroup(click.Group):
+    def invoke(self, ctx):
+        try:
+            return super().invoke(ctx)
+        except DatabaseAccessError as error:
+            raise click.ClickException(str(error)) from None
+        except sqlite3.Error:
+            raise click.ClickException('数据库查询失败，请检查密钥、数据库格式及占用情况后重试') from None
+
+
+@click.group(cls=DatabaseGroup)
 @click.version_option(version=_VERSION, prog_name="wechat-cli")
 @click.option("--config", "config_path", default=None, envvar="WECHAT_CLI_CONFIG",
               help="config.json 路径（默认自动查找）")

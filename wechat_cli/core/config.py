@@ -45,7 +45,7 @@ def _choose_candidate(candidates):
     return None
 
 
-def _auto_detect_db_dir_windows():
+def _auto_detect_db_dir_windows(*, require_single=False):
     appdata = os.environ.get("APPDATA", "")
     config_dir = os.path.join(appdata, "Tencent", "xwechat", "config")
     if not os.path.isdir(config_dir):
@@ -76,6 +76,8 @@ def _auto_detect_db_dir_windows():
             if os.path.isdir(match) and normalized not in seen:
                 seen.add(normalized)
                 candidates.append(match)
+    if require_single and len(candidates) > 1:
+        raise RuntimeError('检测到多个微信账号，请用 --db-dir 明确指定数据库目录')
     return _choose_candidate(candidates)
 
 

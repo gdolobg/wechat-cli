@@ -2,6 +2,18 @@
 
 import json
 import sys
+from contextvars import ContextVar
+
+import click
+
+# MCP handlers receive results directly without redirecting protocol stdout.
+output_sink = ContextVar('wechat_output_sink', default=None)
+
+
+def report_error(message):
+    if output_sink.get() is not None:
+        raise click.ClickException(message)
+    click.echo(message, err=True)
 
 
 def output_json(data, file=None):
@@ -18,6 +30,10 @@ def output_text(text, file=None):
 
 
 def output(data, fmt='json', file=None):
+    sink = output_sink.get()
+    if sink is not None and file is None:
+        sink(data, fmt)
+        return
     if fmt == 'json':
         output_json(data, file)
     else:

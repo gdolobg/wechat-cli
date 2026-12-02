@@ -2,6 +2,10 @@
 
 # WeChat CLI
 
+Local source now includes a Windows memory-only stdio MCP entry point.
+Install with `pip install -e '.[mcp]'` and launch `python -m wechat_cli.mcp_server`.
+No CLI `init` or key file is needed for MCP. See [setup and lifecycle notes](docs/MCP_CN.md).
+
 **Query your local WeChat data from the command line.**
 
 [![npm version](https://img.shields.io/npm/v/@canghe_ai/wechat-cli.svg)](https://www.npmjs.com/package/@canghe_ai/wechat-cli)
@@ -380,3 +384,17 @@ This project is built on top of [wechat-decrypt](https://github.com/ylytdeng/wec
 ## ⭐ Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=freestylefly/wechat-cli&type=Date)](https://star-history.com/#freestylefly/wechat-cli&Date)
+
+## Direct SQLCipher queries (local source version)
+
+Source queries now use `sqlcipher3==0.6.5` to open encrypted WeChat databases
+read-only and decrypt pages on demand. They do not create or read plaintext
+database caches. Windows key scanning uses explicit 64-bit API declarations.
+
+Run `python -m pip install -e .` in the project virtual environment to update
+dependencies. Published npm binaries require rebuilding; local changes do not
+update those releases. Initialization still saves keys locally, and query
+output or explicit exports can contain chat data. Existing `wechat_cli_cache`
+and `decrypted` files are left untouched but unused. WAL readers may access
+or update SHM coordination metadata even with the main database read-only.
+See [validation notes](experiments/SQLCIPHER_VALIDATION.md).

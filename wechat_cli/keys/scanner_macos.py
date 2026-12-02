@@ -157,11 +157,7 @@ def extract_keys(db_dir, output_path, pid=None):
             "请确保文件有执行权限: chmod +x " + binary
         )
 
-    # 打印 C 二进制的输出
-    if result.stdout:
-        print(result.stdout)
-    if result.stderr:
-        print(result.stderr, file=sys.stderr)
+    # Older bundled binaries print raw keys; never forward their output to logs.
 
     # 检测 task_for_pid 失败 → 尝试 re-sign
     combined_output = (result.stdout or "") + (result.stderr or "")
@@ -197,8 +193,7 @@ def extract_keys(db_dir, output_path, pid=None):
     c_output = os.path.join(work_dir, "all_keys.json")
     if not os.path.exists(c_output):
         raise RuntimeError(
-            "C 二进制未能生成密钥文件。\n"
-            f"stdout: {result.stdout}\nstderr: {result.stderr}"
+            "C 二进制未能生成密钥文件（已隐藏可能包含密钥的扫描器输出）。"
         )
 
     # 读取并转存到 output_path

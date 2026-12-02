@@ -1,7 +1,6 @@
 """get-recent-sessions 命令"""
 
 import os
-import sqlite3
 from contextlib import closing
 from datetime import datetime
 
@@ -9,7 +8,7 @@ import click
 
 from ..core.contacts import get_contact_names
 from ..core.messages import decompress_content, format_msg_type
-from ..output.formatter import output
+from ..output.formatter import output, report_error
 
 
 @click.command("sessions")
@@ -29,11 +28,11 @@ def sessions(ctx, limit, fmt):
 
     path = app.cache.get(os.path.join("session", "session.db"))
     if not path:
-        click.echo("错误: 无法解密 session.db", err=True)
+        report_error("错误: 无法解密 session.db")
         ctx.exit(3)
 
     names = get_contact_names(app.cache, app.decrypted_dir)
-    with closing(sqlite3.connect(path)) as conn:
+    with closing(path.connect()) as conn:
         rows = conn.execute("""
             SELECT username, unread_count, summary, last_timestamp,
                    last_msg_type, last_msg_sender, last_sender_display_name

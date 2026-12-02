@@ -1,0 +1,3 @@
+# Isolated synthetic-data probe; not a production CLI dependency.
+sqlcipher3==0.6.5
+pycryptodome==3.23.0

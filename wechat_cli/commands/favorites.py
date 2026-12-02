@@ -1,7 +1,6 @@
 """favorites 命令 — 查看微信收藏"""
 
 import os
-import sqlite3
 import xml.etree.ElementTree as ET
 from contextlib import closing
 from datetime import datetime
@@ -9,7 +8,7 @@ from datetime import datetime
 import click
 
 from ..core.contacts import get_contact_names
-from ..output.formatter import output
+from ..output.formatter import output, report_error
 
 _FAV_TYPE_MAP = {
     1: '文本', 2: '图片', 5: '文章', 19: '名片', 20: '视频号',
@@ -72,19 +71,14 @@ def favorites(ctx, limit, fav_type, query, fmt):
     app = ctx.obj
 
     # 查找 favorite.db
-    fav_path = None
-    pre_decrypted = os.path.join(app.decrypted_dir, "favorite", "favorite.db")
-    if os.path.exists(pre_decrypted):
-        fav_path = pre_decrypted
-    else:
-        fav_path = app.cache.get(os.path.join("favorite", "favorite.db"))
+    fav_path = app.cache.get(os.path.join("favorite", "favorite.db"))
     if not fav_path:
-        click.echo("错误: 无法访问 favorite.db", err=True)
+        report_error("错误: 无法访问 favorite.db")
         ctx.exit(3)
 
     names = get_contact_names(app.cache, app.decrypted_dir)
 
-    with closing(sqlite3.connect(fav_path)) as conn:
+    with closing(fav_path.connect()) as conn:
         where_parts = []
         params = []
 

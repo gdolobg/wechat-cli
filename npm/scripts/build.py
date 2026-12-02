@@ -62,7 +62,7 @@ def build_platform(platform: str):
                 cmd.extend(["--add-binary", f"{f}:wechat_cli/bin"])
 
     # Hidden imports
-    hidden = ["pysqlcipher3", "sqlcipher3", "Cryptodome", "zstandard"]
+    hidden = ["sqlcipher3.dbapi2", "Crypto", "zstandard"]
     for h in hidden:
         cmd.extend(["--hidden-import", h])
 

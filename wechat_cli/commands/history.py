@@ -11,7 +11,7 @@ from ..core.messages import (
     resolve_chat_context,
     validate_pagination,
 )
-from ..output.formatter import output
+from ..output.formatter import output, report_error
 
 
 @click.command("history")
@@ -40,15 +40,15 @@ def history(ctx, chat_name, limit, offset, start_time, end_time, fmt, msg_type, 
         validate_pagination(limit, offset, limit_max=None)
         start_ts, end_ts = parse_time_range(start_time, end_time)
     except ValueError as e:
-        click.echo(f"错误: {e}", err=True)
+        report_error(f"错误: {e}")
         ctx.exit(2)
 
     chat_ctx = resolve_chat_context(chat_name, app.msg_db_keys, app.cache, app.decrypted_dir)
     if not chat_ctx:
-        click.echo(f"找不到聊天对象: {chat_name}", err=True)
+        report_error(f"找不到聊天对象: {chat_name}")
         ctx.exit(1)
     if not chat_ctx['db_path']:
-        click.echo(f"找不到 {chat_ctx['display_name']} 的消息记录", err=True)
+        report_error(f"找不到 {chat_ctx['display_name']} 的消息记录")
         ctx.exit(1)
 
     names = get_contact_names(app.cache, app.decrypted_dir)

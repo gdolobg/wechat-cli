@@ -3,7 +3,7 @@
 import click
 
 from ..core.contacts import get_contact_names, resolve_username, get_group_members
-from ..output.formatter import output
+from ..output.formatter import output, report_error
 
 
 @click.command("members")
@@ -22,11 +22,11 @@ def members(ctx, group_name, fmt):
 
     username = resolve_username(group_name, app.cache, app.decrypted_dir)
     if not username:
-        click.echo(f"找不到: {group_name}", err=True)
+        report_error(f"找不到: {group_name}")
         ctx.exit(1)
 
     if '@chatroom' not in username:
-        click.echo(f"{group_name} 不是一个群聊", err=True)
+        report_error(f"{group_name} 不是一个群聊")
         ctx.exit(1)
 
     names = get_contact_names(app.cache, app.decrypted_dir)
@@ -43,9 +43,12 @@ def members(ctx, group_name, fmt):
             'members': result['members'],
         }, 'json')
     else:
-        lines = [f"{m['display_name']}  ({m['username']})"]
-        if m['remark']:
-            lines[-1] += f"  备注: {m['remark']}"
+        lines = []
+        for m in result['members']:
+            line = f"{m['display_name']}  ({m['username']})"
+            if m['remark']:
+                line += f"  备注: {m['remark']}"
+            lines.append(line)
         header = f"{display_name} 的群成员（共 {len(result['members'])} 人）"
         if result['owner']:
             header += f"，群主: {result['owner']}"
