@@ -23,11 +23,14 @@ wechat-cli update --check
 wechat-cli update
 ```
 
-当前代码的 Release 尚未公开发布。源码用户可先构建，再从本地包安装：
+Release 提供 Windows ZIP、`install.ps1`、`INSTALL.md`、`AGENT-INSTALL-PROMPT.txt`
+和 `SHA256SUMS.txt`。按 [安装说明](../INSTALL.md) 核验附件，或将同一 Release
+附件中的安装提示词交给 Codex。两份文档会在构建时写入对应 Release 版本，
+并与 ZIP、安装脚本一起纳入 SHA256 清单。源码用户也可先构建，再从本地包安装：
 
 ```powershell
 .\.venv\Scripts\python.exe scripts/build_release.py
-.\scripts\install.ps1 -Archive .\dist\release\wechat-cli-0.3.1-windows-x64-py312.zip
+.\scripts\install.ps1 -Archive .\dist\release\wechat-cli-0.3.2-windows-x64-py312.zip
 ```
 
 缺少正式 Release 时，更新命令明确提示并保留当前安装。仓库旧 npm/PyPI 包

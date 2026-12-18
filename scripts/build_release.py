@@ -12,6 +12,19 @@ import tomllib
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+RELEASE_DOCUMENTS = ('INSTALL.md', 'AGENT-INSTALL-PROMPT.txt')
+
+
+def write_release_assets(output, archive, version):
+    """Publish version-stamped instructions and hash every downloadable payload."""
+    output = Path(output)
+    shutil.copy2(ROOT/'scripts/install.ps1', output/'install.ps1')
+    for name in RELEASE_DOCUMENTS:
+        body = (ROOT/name).read_text(encoding='utf-8')
+        (output/name).write_text(f'Release: v{version}\n\n{body}', encoding='utf-8', newline='\n')
+    assets = [archive, output/'install.ps1', *(output/name for name in RELEASE_DOCUMENTS)]
+    sums = ''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n' for p in assets)
+    (output/'SHA256SUMS.txt').write_text(sums, encoding='utf-8', newline='\n')
 
 
 def run(args):
@@ -53,10 +66,7 @@ def build(output, wheel_cache=None):
             package.writestr('manifest.toml', manifest)
             for name in hashes:
                 package.write(wheels/Path(name).name, name)
-        shutil.copy2(ROOT/'scripts/install.ps1', output/'install.ps1')
-        sums = ''.join(f'{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n'
-                       for p in (archive, output/'install.ps1'))
-        (output/'SHA256SUMS.txt').write_text(sums, encoding='utf-8')
+        write_release_assets(output, archive, version)
         print(f'Built {archive.name}: {archive.stat().st_size} bytes; {len(hashes)} wheels')
         return archive
 

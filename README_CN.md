@@ -398,9 +398,9 @@ WAL 查询可能访问或更新 SHM 协调元数据；只读不代表完全没�
 ## 独立安装与更新（Windows）
 
 ```powershell
-.\scripts\install.ps1 -Archive .\dist\release\wechat-cli-0.3.1-windows-x64-py312.zip
+.\scripts\install.ps1 -Archive .\dist\release\wechat-cli-0.3.2-windows-x64-py312.zip
 wechat-cli doctor
 wechat-cli update
 ```
 
-安装脚本自动注册 Codex；更新使用本仓库正式 GitHub Release，自带哈希锁定依赖。尚未公开发布 Release 时可从本地构建包安装。详见 [安装、恢复和安全边界](docs/MCP_CN.md)。
+从[最新 Release](https://github.com/gdolobg/wechat-cli/releases/latest) 下载 Windows ZIP、`install.ps1`、`INSTALL.md`、`AGENT-INSTALL-PROMPT.txt` 和 `SHA256SUMS.txt`。按 [INSTALL.md](INSTALL.md) 操作，或将 Release 附件中的安装提示词交给 Codex。需要 Windows x64 和 Python 3.12 x64，安装包不含 Python。安装脚本自动注册 Codex；更新使用本仓库正式 Release，自带哈希锁定依赖。详见 [安装、恢复和安全边界](docs/MCP_CN.md)。

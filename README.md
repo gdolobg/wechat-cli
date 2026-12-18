@@ -402,9 +402,9 @@ See [validation notes](experiments/SQLCIPHER_VALIDATION.md).
 ## Managed Windows installation and updates
 
 ```powershell
-.\scripts\install.ps1 -Archive .\dist\release\wechat-cli-0.3.1-windows-x64-py312.zip
+.\scripts\install.ps1 -Archive .\dist\release\wechat-cli-0.3.2-windows-x64-py312.zip
 wechat-cli doctor
 wechat-cli update
 ```
 
-The installer registers Codex automatically. Updates use this fork’s stable GitHub Releases with hash-locked offline dependencies. Until a release is published, install from a locally built archive. See [setup and recovery](docs/MCP_CN.md).
+Download the Windows ZIP, `install.ps1`, `INSTALL.md`, `AGENT-INSTALL-PROMPT.txt`, and `SHA256SUMS.txt` from the [latest Release](https://github.com/gdolobg/wechat-cli/releases/latest). Follow [INSTALL.md](INSTALL.md), or give the Release's `AGENT-INSTALL-PROMPT.txt` to Codex. Windows x64 and Python 3.12 x64 are required; Python is not bundled. The installer registers Codex automatically. Updates use this fork’s stable GitHub Releases with hash-locked offline dependencies. See [setup and recovery](docs/MCP_CN.md).
