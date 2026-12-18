@@ -1,0 +1,39 @@
+name: Build Windows release
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Install build dependencies
+        run: python -m pip install setuptools wheel
+      - name: Install runtime dependencies from lock
+        run: python -m pip install --require-hashes --only-binary=:all: -r requirements/windows-py312.txt
+      - name: Install source
+        run: python -m pip install --no-build-isolation --no-deps -e '.[mcp]'
+      - name: Regression tests
+        run: python -B -m unittest discover -s tests -v
+      - name: Build release
+        run: python scripts/build_release.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wechat-cli-windows-x64-py312
+          path: dist/release/*
+      - name: Publish tagged release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = python -c "from wechat_cli import __version__; print(__version__)"
+          if ($env:GITHUB_REF_NAME -ne "v$version") { throw 'Tag and package version differ' }
+          gh release create $env:GITHUB_REF_NAME dist/release/* --verify-tag --generate-notes

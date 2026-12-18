@@ -1,41 +1,86 @@
 # Windows 本地 stdio MCP
 
 MCP 和 CLI 共用查询代码。MCP 是由客户端启动的普通子进程，不是 Windows
-系统服务，也不监听网络端口。本版本内存密钥入口仅支持 Windows 微信 4.x。
+系统服务，也不监听网络端口。本版本内存密钥入口仅支持 Windows 的微信 4.x
+数据库结构；密钥提取是否可用还取决于微信客户端版本和登录状态。
 
-## 安装和启动
+## 推荐：独立安装并自动注册 Codex
 
-在项目虚拟环境中安装可选依赖：
+支持 Windows x64 / Python 3.12。首次在 PowerShell 运行下载的 `install.ps1`：
+
+```powershell
+.\install.ps1
+```
+
+脚本仅从 `gdolobg/wechat-cli` 的正式 GitHub Release 下载程序，验证 SHA256 后，
+将自带的完整依赖离线安装到 `%LOCALAPPDATA%\wechat-cli`，自动注册当前用户 Codex，
+并将管理命令加入用户 PATH。脚本不自动提权，不自动安装系统 Python。
+在新终端中使用：
+
+```powershell
+wechat-cli doctor
+wechat-cli update --check
+wechat-cli update
+```
+
+当前代码的 Release 尚未公开发布。源码用户可先构建，再从本地包安装：
+
+```powershell
+.\.venv\Scripts\python.exe scripts/build_release.py
+.\scripts\install.ps1 -Archive .\dist\release\wechat-cli-0.3.1-windows-x64-py312.zip
+```
+
+缺少正式 Release 时，更新命令明确提示并保留当前安装。仓库旧 npm/PyPI 包
+不包含本次独立分发流程，不能用它们替代此安装包。
+
+### 安装与更新行为
+
+- 程序按版本和制品哈希隔离保存于 `versions`。新版本通过依赖检查、SQLCipher
+  验证以及合成数据的真实 stdio 握手后，才原子切换 `current.json`。
+- Codex 直接启动该版本的 Python，使用 `-I` 隔离用户工作目录；不经过管理命令
+  的启动脚本。更新不会终止已连接的 MCP；重新连接后使用新版本。
+- 每次仅运行一个安装任务。安装失败保留旧指针，未完成的旧尝试保存在
+  `incomplete` 中，不递归删除正在使用的环境。不自动清理旧版本。
+- 安装与配置注册是独立事务。注册失败会明确报告部分成功，原配置保留；解决
+  同名配置冲突后重试同一安装命令即可，不需要卸载或重新下载。
+- 注册尊重 `CODEX_HOME`，否则使用 `~/.codex/config.toml`。仅管理本安装目录
+  下的 `mcp_servers.wechat`；其他同名注册拒绝覆盖。保留其他 MCP、注释、env
+  和自定义超时，写前备份并检测已发生的并发修改。
+- 不要在安装时同时用外部编辑器保存 Codex 配置：摘要检查与替换不是全系统
+  文件比较交换，无法排除最后检查之后的外部竞争窗口。备份保存在配置目录。
+- `doctor` 只读检查版本、路径和注册元数据，不提取微信密钥，也不读取聊天。
+- 分发包及依赖校验保证收到的文件与发布清单一致，信任边界仍包括该 GitHub
+  仓库和发布账号；不是抵御发布账号失陷的独立签名系统。
+
+多账号绑定及高级参数：
+
+```powershell
+.\install.ps1 -Archive .\release.zip -DbDir 'D:\微信数据\xwechat_files\账号\db_storage'
+wechat-cli install --archive .\release.zip --db-dir 'D:\微信数据\xwechat_files\账号\db_storage'
+```
+
+明确传入新目录会替换旧绑定；未传入时保留现有绑定。安装脚本另支持
+`-InstallDir`、`-ConfigPath` 和 `-NoPath`；管理命令对应 `--install-dir`、
+`--config-path`、`--no-path`，以及 `--no-codex` 跳过注册。
+
+### 保留：源码开发方式
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install -e '.[mcp]'
+.\.venv\Scripts\wechat-mcp.exe --help
 ```
 
-客户端应直接启动 Python，避免经过额外 shell 层：
-
-```powershell
-C:\work\research\wechat-cli\.venv\Scripts\python.exe -m wechat_cli.mcp_server
-```
-
-这是协议入口，不是交互式终端，不要向它输入普通文字。可以用
-`wechat-mcp --help` 查看启动参数。
-
-## Codex 配置示例
-
-以下配置仅供复制；本次实现未修改用户的 Codex 配置。
+源码手动配置示例：
 
 ```toml
 [mcp_servers.wechat]
 command = 'C:\work\research\wechat-cli\.venv\Scripts\python.exe'
-args = ['-m', 'wechat_cli.mcp_server']
+args = ['-I', '-m', 'wechat_cli.mcp_server']
 startup_timeout_sec = 60
 tool_timeout_sec = 120
 ```
 
-需要微信已登录，且 MCP 进程具有读取微信进程内存和数据库的权限。
-不会自动提权。检测到多个账号时拒绝自动选择；在 args 中追加
-`'--db-dir', '实际账号的 db_storage 完整路径'`。
-目录参数只指定账号，不指定或保存密钥。无需执行 CLI 的 `init`。
+微信需要已登录，进程需要读取微信内存和数据库的权限。无需执行 CLI 的 `init`。
 
 ## 生命周期和数据边界
 
@@ -102,3 +147,23 @@ tool_timeout_sec = 120
 
 协议实现使用官方 Python SDK 受维护的 v1 分支，固定 `mcp==1.30.0`：
 https://github.com/modelcontextprotocol/python-sdk/tree/v1.x
+
+## 2026-12-18 本机安装验收
+
+0.3.0 已使用本地构建的离线包安装到当前用户目录并注册 Codex，其他 Codex
+设置经前后对比保持一致。安装包自检的合成 stdio 握手和 10 工具白名单通过；
+35 项自动测试通过。更新检查确认本仓库尚无可用的正式 Release，未修改安装。
+
+0.3.0 当时未通过微信 4.2.1.56 实际查询：可读取进程内存，但旧版明文
+十六进制密钥模式未找到候选。后续确认本机 WCDB Config.Cipher 保存的是
+编码后的配置，需要定位配置对象、解码候选，再以数据库首页 HMAC 验证。
+
+0.3.1 已加入该只读回退路径，保留旧扫描方式。分块读取具有地址、长度和
+候选数量边界，45 秒为协作式扫描预算；目录收集、区域枚举和单次系统调用
+不受硬超时中断。该布局已验证于本机 4.2.1.56，未来客户端布局变化仍需适配。
+
+0.3.1 本机安装及 Codex 注册已更新，保留 0.3.0 供回退。45 项自动测试、
+独立审查及隔离 QA 通过。安装后的程序对 34 个数据库（34 个 salt）均取得
+通过首页 HMAC 校验的密钥；真实 MCP 的全部 10 个工具成功，启动约 7 秒，
+样本调用约 3–65 毫秒，EOF 正常退出，未生成默认密钥文件。密钥仅驻内存，
+验收输出不包含密钥或聊天内容。尚未提交、推送或发布远程 Release。

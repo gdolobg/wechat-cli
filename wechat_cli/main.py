@@ -7,8 +7,9 @@ from sqlcipher3 import dbapi2 as sqlite3
 
 from .core.context import AppContext
 from .core.db_cache import DatabaseAccessError
+from . import __version__
 
-_VERSION = "0.2.4"
+_VERSION = __version__
 
 
 class DatabaseGroup(click.Group):
@@ -42,7 +43,7 @@ def cli(ctx, config_path):
       wechat-cli new-messages                       # 获取增量新消息
     """
     # init/version 命令不需要 AppContext
-    if ctx.invoked_subcommand in ("init", "version"):
+    if ctx.invoked_subcommand in ("init", "version", "install", "update", "doctor"):
         return
 
     try:
@@ -79,6 +80,12 @@ cli.add_command(export)
 cli.add_command(stats)
 cli.add_command(unread)
 cli.add_command(favorites)
+
+from .management import install, update, doctor
+
+cli.add_command(install)
+cli.add_command(update)
+cli.add_command(doctor)
 
 
 if __name__ == "__main__":

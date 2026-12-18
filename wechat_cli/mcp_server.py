@@ -22,7 +22,9 @@ from .main import cli
 from .output.formatter import output_sink
 
 
-COMMANDS = {name.replace('-', '_'): command for name, command in cli.commands.items() if name != 'init'}
+QUERY_COMMANDS = ('sessions', 'history', 'search', 'contacts', 'new-messages',
+                  'members', 'export', 'stats', 'unread', 'favorites')
+COMMANDS = {name.replace('-', '_'): cli.commands[name] for name in QUERY_COMMANDS}
 
 
 def extract_context(db_dir=None):

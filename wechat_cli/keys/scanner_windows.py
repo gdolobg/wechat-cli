@@ -9,6 +9,7 @@ import subprocess
 import time
 
 from .common import collect_db_files, scan_memory_for_keys, cross_verify_keys, save_results
+from .windows_runtime import iter_chunks, scan_runtime
 
 print = functools.partial(print, flush=True)
 
@@ -58,7 +59,8 @@ def _get_pids(log=print):
 def _read_mem(h, addr, sz):
     buf = ctypes.create_string_buffer(sz)
     n = ctypes.c_size_t(0)
-    if kernel32.ReadProcessMemory(h, ctypes.c_uint64(addr), buf, sz, ctypes.byref(n)):
+    kernel32.ReadProcessMemory(h, ctypes.c_uint64(addr), buf, sz, ctypes.byref(n))
+    if 0 < n.value <= sz:
         return buf.raw[:n.value]
     return None
 
@@ -70,7 +72,7 @@ def _enum_regions(h):
     while addr < 0x7FFFFFFFFFFF:
         if kernel32.VirtualQueryEx(h, ctypes.c_uint64(addr), ctypes.byref(mbi), ctypes.sizeof(mbi)) == 0:
             break
-        if mbi.State == MEM_COMMIT and mbi.Protect in READABLE and 0 < mbi.RegionSize < 500 * 1024 * 1024:
+        if mbi.State == MEM_COMMIT and not mbi.Protect & 0x100 and (mbi.Protect & 0xFF) in READABLE and mbi.RegionSize > 0:
             regs.append((mbi.BaseAddress, mbi.RegionSize))
         nxt = mbi.BaseAddress + mbi.RegionSize
         if nxt <= addr:
@@ -108,6 +110,8 @@ def extract_keys(db_dir, output_path, pid=None, *, log=print):
     remaining_salts = set(salt_to_dbs.keys())
     all_hex_matches = 0
     t0 = time.time()
+    deadline = time.monotonic() + 45
+    pages = {salt: page for _, _, _, salt, page in db_files}
 
     for pid_val, mem_kb in pids:
         h = kernel32.OpenProcess(0x0010 | 0x0400, False, pid_val)
@@ -121,25 +125,17 @@ def extract_keys(db_dir, output_path, pid=None, *, log=print):
             total_mb = total_bytes / 1024 / 1024
             print(f"\n[*] 扫描 PID={pid_val} ({total_mb:.0f}MB, {len(regions)} 区域)")
 
-            scanned_bytes = 0
-            for reg_idx, (base, size) in enumerate(regions):
-                data = _read_mem(h, base, size)
-                scanned_bytes += size
-                if not data:
-                    continue
-
+            read_mem = lambda address, length: _read_mem(h, address, length)
+            for base, data in iter_chunks(regions, read_mem, deadline=deadline):
                 all_hex_matches += scan_memory_for_keys(
                     data, hex_re, db_files, salt_to_dbs,
                     key_map, remaining_salts, base, pid_val, print,
                 )
-
-                if (reg_idx + 1) % 200 == 0:
-                    elapsed = time.time() - t0
-                    progress = scanned_bytes / total_bytes * 100 if total_bytes else 100
-                    print(
-                        f"  [{progress:.1f}%] {len(key_map)}/{len(salt_to_dbs)} salts matched, "
-                        f"{all_hex_matches} hex patterns, {elapsed:.1f}s"
-                    )
+                if not remaining_salts:
+                    break
+            if remaining_salts:
+                stats = scan_runtime(regions, read_mem, pages, key_map, remaining_salts, deadline=deadline)
+                print(f"[+] WCDB 配置扫描: {stats['candidates']} 个候选，{stats['matched_salts']} 个数据库通过校验")
         finally:
             kernel32.CloseHandle(h)
 

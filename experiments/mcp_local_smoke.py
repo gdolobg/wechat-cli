@@ -10,7 +10,7 @@ async def main():
     root = Path(__file__).resolve().parents[1]
     keyfile = Path.home()/'.wechat-cli/all_keys.json'
     existed = keyfile.exists()
-    proc = await asyncio.create_subprocess_exec(sys.executable, '-B', '-m', 'wechat_cli.mcp_server', cwd=root,
+    proc = await asyncio.create_subprocess_exec(sys.executable, '-I', '-B', '-m', 'wechat_cli.mcp_server', cwd=root,
                                                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
                                                stderr=asyncio.subprocess.PIPE)
     request_id = 0

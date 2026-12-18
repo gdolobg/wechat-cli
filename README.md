@@ -398,3 +398,13 @@ output or explicit exports can contain chat data. Existing `wechat_cli_cache`
 and `decrypted` files are left untouched but unused. WAL readers may access
 or update SHM coordination metadata even with the main database read-only.
 See [validation notes](experiments/SQLCIPHER_VALIDATION.md).
+
+## Managed Windows installation and updates
+
+```powershell
+.\scripts\install.ps1 -Archive .\dist\release\wechat-cli-0.3.1-windows-x64-py312.zip
+wechat-cli doctor
+wechat-cli update
+```
+
+The installer registers Codex automatically. Updates use this fork’s stable GitHub Releases with hash-locked offline dependencies. Until a release is published, install from a locally built archive. See [setup and recovery](docs/MCP_CN.md).
